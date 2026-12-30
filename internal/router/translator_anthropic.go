@@ -429,7 +429,7 @@ func parseDataURI(uri string) (mediaType, data string, ok bool) {
 		return "", "", false
 	}
 
-	mediaType = rest[:semicolon]
+	mediaType, _, _ = strings.Cut(rest[:semicolon], ";")
 	data = rest[semicolon+8:] // strip ";base64,"
 	return mediaType, data, true
 }

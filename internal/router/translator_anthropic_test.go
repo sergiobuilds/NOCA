@@ -734,6 +734,13 @@ func TestParseDataURI(t *testing.T) {
 			wantOK:    true,
 		},
 		{
+			name:      "png with charset parameter",
+			uri:       "data:image/png;charset=utf-8;base64,iVBORw0KGgo=",
+			wantMedia: "image/png",
+			wantData:  "iVBORw0KGgo=",
+			wantOK:    true,
+		},
+		{
 			name:      "jpeg",
 			uri:       "data:image/jpeg;base64,/9j/4AAQ",
 			wantMedia: "image/jpeg",
