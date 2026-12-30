@@ -190,6 +190,17 @@ class TerminalCaptureTests(unittest.TestCase):
             self.assertEqual(capture.finish(), ("123456", "FAIL"))
 
 
+class TerminalSessionSettingsTests(unittest.TestCase):
+    def test_set_working_directory_expands_a_user_prefix(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            target = Path(temp_dir) / "work"
+            target.mkdir()
+            service = TerminalService.__new__(TerminalService)
+            with mock.patch.dict(os.environ, {"HOME": temp_dir, "USERPROFILE": temp_dir}):
+                self.assertTrue(service.set_working_directory("~/work"))
+            self.assertEqual(service.get_working_directory(), str(target))
+
+
 class TerminalCommandStatusTests(unittest.TestCase):
     @unittest.skipIf(sys.platform == "win32", "uses Bash printf to emit raw bytes")
     @mock.patch.object(terminal_service, "OUTPUT_LIMIT", 12)

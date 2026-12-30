@@ -591,6 +591,7 @@ class TerminalService:
     def set_working_directory(self, path: str) -> bool:
         """Set working directory."""
         try:
+            path = os.path.expanduser(path)
             if os.path.isdir(path):
                 self._working_directory = os.path.abspath(path)
                 self._shell_directory_stale = True
