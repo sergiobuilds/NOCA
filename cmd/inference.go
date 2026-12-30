@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -115,13 +117,13 @@ var routerStatusCmd = &cobra.Command{
 
 		// Text output.
 		if info.Healthy {
-			_, _ = fmt.Printf("Status:  running (PID %d)\n", info.PID)
-			_, _ = fmt.Printf("Listen:  %s\n", info.ListenAddr)
-			_, _ = fmt.Printf("Uptime:  %s\n", info.Uptime)
-			_, _ = fmt.Printf("Routes:  %d\n", info.RouteCount)
-			_, _ = fmt.Printf("Providers: %d\n", info.Providers)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Status:  running (PID %d)\n", info.PID)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Listen:  %s\n", info.ListenAddr)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Uptime:  %s\n", info.Uptime)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Routes:  %d\n", info.RouteCount)
+			_, _ = fmt.Fprintf(cmd.OutOrStdout(), "Providers: %d\n", info.Providers)
 		} else {
-			_, _ = fmt.Println("Status:  stopped")
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "Status:  stopped")
 		}
 
 		// Print route and provider tables from config (always useful for debugging).
@@ -130,20 +132,22 @@ var routerStatusCmd = &cobra.Command{
 			return fmt.Errorf(loadRouterConfigErrorFormat, err)
 		}
 
-		_, _ = fmt.Println()
-		tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		_, _ = fmt.Fprintln(cmd.OutOrStdout())
+		tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 		_, _ = fmt.Fprintln(tw, "ALIAS\tPROVIDER\tMODEL\tCAPABILITY\tTIMEOUT")
-		for alias, r := range cfg.Routes {
+		for _, alias := range slices.Sorted(maps.Keys(cfg.Routes)) {
+			r := cfg.Routes[alias]
 			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\n", alias, r.Provider, r.Model, r.Capability, r.Timeout)
 		}
 		if err := tw.Flush(); err != nil {
 			return err
 		}
 
-		_, _ = fmt.Println()
-		tw2 := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		_, _ = fmt.Fprintln(cmd.OutOrStdout())
+		tw2 := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 		_, _ = fmt.Fprintln(tw2, "NAME\tTYPE\tKEY ENV")
-		for name, p := range cfg.Providers {
+		for _, name := range slices.Sorted(maps.Keys(cfg.Providers)) {
+			p := cfg.Providers[name]
 			_, _ = fmt.Fprintf(tw2, "%s\t%s\t%s\n", name, p.Type, p.APIKeyEnv)
 		}
 		return tw2.Flush()
@@ -277,13 +281,14 @@ var routerRouteListCmd = &cobra.Command{
 		}
 
 		if len(cfg.Routes) == 0 {
-			_, _ = fmt.Println("No routes configured.")
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No routes configured.")
 			return nil
 		}
 
-		tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 		_, _ = fmt.Fprintln(tw, "ALIAS\tPROVIDER\tMODEL\tCAPABILITY\tTIMEOUT")
-		for alias, r := range cfg.Routes {
+		for _, alias := range slices.Sorted(maps.Keys(cfg.Routes)) {
+			r := cfg.Routes[alias]
 			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\n", alias, r.Provider, r.Model, r.Capability, r.Timeout)
 		}
 		return tw.Flush()
@@ -430,13 +435,14 @@ var routerProviderListCmd = &cobra.Command{
 		}
 
 		if len(cfg.Providers) == 0 {
-			_, _ = fmt.Println("No providers configured.")
+			_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No providers configured.")
 			return nil
 		}
 
-		tw := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+		tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 		_, _ = fmt.Fprintln(tw, "NAME\tTYPE\tKEY SOURCE\tCREDENTIALS")
-		for name, p := range cfg.Providers {
+		for _, name := range slices.Sorted(maps.Keys(cfg.Providers)) {
+			p := cfg.Providers[name]
 			creds := providerJSONStatus(p)
 			if providerKeyLabel(p) == "" {
 				creds = "n/a"
