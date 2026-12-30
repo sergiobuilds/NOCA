@@ -60,6 +60,10 @@ _BROWSER_REJECTIONS = {
         "Element has no copyable text. The clipboard was not updated. "
         "Check the field value in state or its screenshot instead of pasting the previous clipboard.",
     ),
+    (422, "clipboard_insecure_context"): (
+        {INDEXED_BROWSER_ACTIONS["copy_text"]},
+        "Clipboard access requires a secure context. Read the element text from state instead.",
+    ),
     (422, "invalid_option_index"): (
         {INDEXED_BROWSER_ACTIONS["select_dropdown"]},
         "Invalid option_index. Check the intended control and pass the option's numeric index "

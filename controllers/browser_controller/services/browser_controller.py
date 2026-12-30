@@ -111,10 +111,14 @@ def _persistent_chromium_launcher() -> Optional[Path]:
     return None
 
 
+class InsecureClipboardContext(RuntimeError):
+    """Clipboard access requires a secure browser context."""
+
+
 class BrowserOpsResult(BaseModel):
     status_code: int = 500
     # Only set when the requested interaction is known not to have run.
-    rejection: Optional[Literal["element_not_found", "no_copyable_text", "invalid_option_index"]] = None
+    rejection: Optional[Literal["element_not_found", "no_copyable_text", "clipboard_insecure_context", "invalid_option_index"]] = None
     output: Union[str, dict, Any] = Field(
         default="", description="Output of the operation"
     )
@@ -879,7 +883,9 @@ class BrowserUseUtil(BaseModel):
                 raise RuntimeError(message)
             return result.get("result", {}).get("value")
 
-        origin = await evaluate("location.origin")
+        origin = await evaluate("window.isSecureContext ? location.origin : false")
+        if origin is False:
+            raise InsecureClipboardContext("Clipboard access requires a secure browser context")
         if isinstance(origin, str) and origin.startswith(("https://", "http://")):
             await client.send.Browser.grantPermissions(params={
                 "origin": origin, "permissions": ["clipboardReadWrite", "clipboardSanitizedWrite"],
@@ -910,6 +916,8 @@ class BrowserUseUtil(BaseModel):
                 if actual != text:
                     return BrowserOpsResult(error="Clipboard verification did not match copied text")
                 return BrowserOpsResult(output=f"Copied text from element {index}: {text[:100]}")
+            except InsecureClipboardContext as error:
+                return BrowserOpsResult(status_code=422, rejection="clipboard_insecure_context", error=str(error))
             except Exception as error:
                 return BrowserOpsResult(error=f"Failed to copy text to clipboard: {error}")
 

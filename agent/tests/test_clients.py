@@ -104,6 +104,7 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
             ("copy_text", {}, 404, "element_not_found", "state"),
             ("paste", {}, 404, "element_not_found", "state"),
             ("copy_text", {}, 422, "no_copyable_text", "clipboard"),
+            ("copy_text", {}, 422, "clipboard_insecure_context", "state"),
             ("select_dropdown", {"option_index": "Ave"}, 422, "invalid_option_index", "dropdown_options"),
         ]:
             with self.subTest(command=command, reason=reason):

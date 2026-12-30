@@ -560,9 +560,32 @@ async def exercise():
     assert not result.error and 'Set status' in result.output, result
     front.assert_awaited_once_with(session_id='tab')
 
-    # Client mistakes are 4xx through the route, not 500.
+    # Check the controller response through the same route the agent calls.
     routes.get_session = lambda session_id: service
     service.copy_element_text = lambda index: BrowserUseUtil.copy_element_text(service, index)
+
+    async def insecure_page(params, session_id):
+        origin = 'http://192.0.2.1:8899'
+        if params['expression'] == 'location.origin':
+            return {'result': {'value': origin}}
+        if params['expression'] == 'window.isSecureContext ? location.origin : false':
+            return {'result': {'value': False}}
+        raise AssertionError(params['expression'])
+
+    evaluate.side_effect = insecure_page
+    grant = session.cdp_client.send.Browser.grantPermissions
+    grant.reset_mock()
+    grant.side_effect = RuntimeError(
+        {"code": -32602, "message": "Permission can't be granted in current context."})
+    try:
+        await routes.copy_element_text(SimpleNamespace(session_id='s', index=3))
+    except HTTPException as error:
+        assert error.status_code == 422, (error.status_code, error.detail)
+        assert error.headers['X-NOCA-Browser-Rejection'] == 'clipboard_insecure_context'
+    else:
+        raise AssertionError('expected confirmed insecure-context rejection')
+    grant.assert_not_awaited()
+
     for found, expected in ((SimpleNamespace(get_all_children_text=lambda: ''), 422), (None, 404)):
         browser.get_dom_element_by_index = AsyncMock(return_value=found)
         try:
